@@ -1,0 +1,158 @@
+modules:
+  jira:issuePanel:
+    - key: leak-guard-issue-panel
+      resource: issue-ui
+      resolver:
+        function: resolver
+      render: native
+      title: Leak Guard
+      icon: resource:assets;shield.svg
+  jira:projectPage:
+    - key: leak-guard-project-page
+      resource: project-ui
+      resolver:
+        function: resolver
+      render: native
+      title: Leak Guard
+      icon: resource:assets;shield.svg
+  confluence:contentBylineItem:
+    - key: leak-guard-byline
+      resource: page-ui
+      resolver:
+        function: resolver
+      render: native
+      title: Leak Guard
+      tooltip: Check this page for leaked passwords and keys
+      icon: resource:assets;shield.svg
+  trigger:
+    - key: leak-guard-issue-trigger
+      function: onIssueEvent
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:commented:issue
+  rovo:agent:
+    - key: leak-guard-agent
+      name: Leak Guard
+      description: Finds passwords, API keys, tokens and card numbers pasted into Jira
+        issues and Confluence pages, explains the risk and helps clean them up.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Check this issue for leaked secrets
+        - Which issues in my project contain secrets?
+        - Is it safe to paste this config into a ticket?
+        - Clean up the secrets in this issue
+      actions:
+        - scan-jira-issue
+        - redact-jira-issue
+        - scan-text
+        - project-leak-report
+        - scan-confluence-page
+  rovo:mcp:
+    - key: leak-guard-mcp
+      name: Leak Guard
+      tools:
+        - scan-jira-issue
+        - scan-text
+        - project-leak-report
+        - scan-confluence-page
+  action:
+    - key: scan-jira-issue
+      name: Scan Jira issue for secrets
+      function: actionScanIssue
+      actionVerb: GET
+      description: Scans a Jira issue's summary, description and comments for leaked
+        passwords, API keys, tokens, private keys, card numbers and national
+        IDs. Returns masked findings and how to fix each.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example SEC-12.
+    - key: redact-jira-issue
+      name: Redact secrets in Jira issue
+      function: actionRedactIssue
+      actionVerb: UPDATE
+      description: Replaces every detected secret in a Jira issue's summary,
+        description and comments with a redaction marker. Only call after the
+        user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to clean, for example SEC-12.
+    - key: scan-text
+      name: Scan text for secrets
+      function: actionScanText
+      actionVerb: GET
+      description: Checks a piece of text (config, log, message draft) for secrets
+        before it is pasted into Jira or Confluence. Returns masked findings.
+      inputs:
+        text:
+          title: Text
+          type: string
+          required: true
+          description: The text to check.
+    - key: project-leak-report
+      name: Project leak report
+      function: actionProjectReport
+      actionVerb: GET
+      description: Lists Jira issues where Leak Guard has found secrets, most severe
+        first, for one project or for the whole site.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key, for example SEC. Leave empty for all projects.
+    - key: scan-confluence-page
+      name: Scan Confluence page for secrets
+      function: actionScanPage
+      actionVerb: GET
+      description: Scans a Confluence page's title and body (including code blocks)
+        for leaked secrets and personal data.
+      inputs:
+        pageId:
+          title: Page ID
+          type: string
+          required: true
+          description: The numeric Confluence page ID.
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: onIssueEvent
+      handler: index.onIssueEvent
+    - key: actionScanIssue
+      handler: index.actionScanIssue
+    - key: actionRedactIssue
+      handler: index.actionRedactIssue
+    - key: actionScanText
+      handler: index.actionScanText
+    - key: actionProjectReport
+      handler: index.actionProjectReport
+    - key: actionScanPage
+      handler: index.actionScanPage
+resources:
+  - key: issue-ui
+    path: src/frontend/issue.jsx
+  - key: project-ui
+    path: src/frontend/project.jsx
+  - key: page-ui
+    path: src/frontend/page.jsx
+  - key: assets
+    path: static/assets
+  - key: agent-prompt
+    path: prompts
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/7f75feb5-1a85-4c20-88de-231e1162025d
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - read:page:confluence
+    - write:page:confluence
