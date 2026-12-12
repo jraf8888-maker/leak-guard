@@ -127,3 +127,16 @@ test("false-positive corpus: ordinary ticket text stays clean", () => {
   // allow at most one checksum coincidence (IIN) in the whole corpus
   assert.ok(hits.length <= 1, "false positives: " + JSON.stringify(hits));
 });
+
+test("storage redaction never breaks markup (tables, code macros)", () => {
+  const gh = "ghp_" + "R7tK2mQ9wX4vB8nL1cZ5" + "pA3sD6fG0hJ2kEw8";
+  const html = `<table><tbody><tr><td>Grafana</td><td>user: ops / password: Grafana#2026!</td></tr><tr><td>Deploy bot</td><td>token: ${gh}</td></tr></tbody></table>` +
+    `<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[mysql://admin:Tr0ub4dor-Prod@10.0.0.5/shop]]></ac:plain-text-body></ac:structured-macro>`;
+  const r = s.redactStorage(html);
+  assert.equal(r.count, 3);
+  const tags = (x) => x.match(/<[^>]*>/g).join("");
+  assert.equal(tags(r.text.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")), tags(html.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")), "markup unchanged");
+  assert.ok(r.text.includes("<td>Deploy bot</td>"));
+  assert.ok(!r.text.includes("Grafana#2026") && !r.text.includes(gh) && !r.text.includes("Tr0ub4dor"));
+  assert.ok(s.storageToText(html).includes("Grafana\tuser: ops"), "cells are separated");
+});
