@@ -149,7 +149,7 @@ async function scanPage(pageId) {
 async function redactPage(pageId) {
   const p = await confluence(route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
   const raw = (p.body && p.body.storage && p.body.storage.value) || "";
-  const r = S.redactText(raw);
+  const r = S.redactStorage(raw);
   const t = S.redactText(p.title || "");
   const count = r.count + t.count;
   if (!count) return { pageId, redacted: 0 };

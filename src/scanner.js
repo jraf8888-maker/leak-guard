@@ -107,9 +107,9 @@ const RULES = [
   },
   {
     id: "password-assignment",
-    label: "Password in plain text",
+    label: "Password or token in plain text",
     severity: "high",
-    re: /(?<![\p{L}\p{N}_])(?:password|passwd|pwd|pass|пароль|secret|client_secret|api_key|apikey|access_token)(?![\p{L}\p{N}_])((?:\s+(?:for|to|of|on|от|для|к|на)(?:\s+[^\s:=—]{1,24}){1,2})?)\s*(?:[:=]|is|—|-)\s*["']?([^\s"',;]{6,})/giu,
+    re: /(?<![\p{L}\p{N}_])(?:password|passwd|pwd|pass|пароль|secret|client_secret|api_key|apikey|access_token|auth_token|token|токен)(?![\p{L}\p{N}_])((?:\s+(?:for|to|of|on|от|для|к|на)(?:\s+[^\s:=—]{1,24}){1,2})?)\s*(?:[:=]|is|—|-)\s*["']?([^\s"',;]{6,})/giu,
     group: 2,
     validate: (m) => {
       const v = m[2] || "";
@@ -266,8 +266,31 @@ function storageToText(html) {
   return (html || "")
     .replace(/<ac:plain-text-body><!\[CDATA\[([\s\S]*?)\]\]><\/ac:plain-text-body>/g, "\n$1\n")
     .replace(/<(?:br|\/p|\/li|\/h\d|\/tr)[^>]*>/gi, "\n")
+    .replace(/<\/(?:td|th)>/gi, "\t")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
+}
+
+/**
+ * Redact Confluence storage format without touching the markup: only text
+ * between tags and the bodies of CDATA sections (code macros) are rewritten,
+ * so a match can never swallow a tag and break a table or a macro.
+ */
+function redactStorage(html) {
+  let count = 0;
+  const parts = (html || "").split(/(<!\[CDATA\[[\s\S]*?\]\]>|<[^>]*>)/);
+  const out = parts.map((part) => {
+    if (part.startsWith("<![CDATA[")) {
+      const r = redactText(part.slice(9, -3));
+      count += r.count;
+      return "<![CDATA[" + r.text.replace(/\]\]>/g, "]] >") + "]]>";
+    }
+    if (part.startsWith("<")) return part;
+    const r = redactText(part);
+    count += r.count;
+    return r.text;
+  });
+  return { text: out.join(""), count };
 }
 
 function summarize(findings) {
@@ -277,4 +300,4 @@ function summarize(findings) {
   return { total: findings.length, ...by, risk };
 }
 
-module.exports = { RULES, REDACTED, scanText, redactText, adfToText, redactAdf, storageToText, summarize, mask, luhn, validIin, validIban };
+module.exports = { RULES, REDACTED, scanText, redactText, redactStorage, adfToText, redactAdf, storageToText, summarize, mask, luhn, validIin, validIban };
