@@ -44,7 +44,7 @@ Checksums keep false positives low: a random 16-digit order number is not report
 
 ```bash
 npm install
-npm test          # 19 tests: detection rules plus the backend against a fake Jira/Confluence
+npm test          # 22 tests: detection rules plus the backend against a fake Jira/Confluence
 forge register && forge deploy && forge install
 ```
 
