@@ -54,7 +54,12 @@ function App() {
           {typeof rep.scanned === "number" ? <Stat label="Issues scanned now" value={rep.scanned} /> : null}
         </Inline>
       ) : null}
-      {chart.length ? <DonutChart data={chart} colorAccessor="type" valueAccessor="count" labelAccessor="type" title="Open findings by severity" /> : null}
+      {chart.length ? <DonutChart
+          data={chart} colorAccessor="type" valueAccessor="count" labelAccessor="type"
+          title="Open issues by risk" subtitle="Each issue counts once, at its highest severity"
+          colorPalette={[{ key: "Critical", value: "#C9372C" }, { key: "High", value: "#E2B203" }, { key: "Medium", value: "#1D7AFC" }]}
+          showMarkLabels hideMenu height={320}
+        /> : null}
       {rep && rep.issues.length ? (
         <DynamicTable
           head={{ cells: [{ key: "k", content: "Issue" }, { key: "r", content: "Risk" }, { key: "t", content: "What was found" }, { key: "s", content: "Status" }] }}
